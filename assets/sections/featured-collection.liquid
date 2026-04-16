@@ -1,0 +1,204 @@
+{%- liquid
+  assign collection = collections[section.settings.collection]
+  assign product_count = section.settings.product_count | default: 4
+  assign columns = section.settings.columns | default: 4
+-%}
+
+<section class="featured-collection"
+         id="section-{{ section.id }}"
+         style="--cols: {{ columns }};">
+
+  {%- if section.settings.title != blank -%}
+    <div class="featured-collection__header">
+      <div class="featured-collection__text">
+        {%- if section.settings.subheading != blank -%}
+          <p class="featured-collection__sub">
+            {{- section.settings.subheading -}}
+          </p>
+        {%- endif -%}
+        <h2 class="featured-collection__title">
+          {{- section.settings.title -}}
+        </h2>
+      </div>
+
+      {%- if section.settings.show_view_all
+              and collection != blank -%}
+        <a href="{{ collection.url }}"
+           class="featured-collection__view-all">
+          {{- 'sections.featured_collection.view_all'
+              | t: title: collection.title -}}
+        </a>
+      {%- endif -%}
+    </div>
+  {%- endif -%}
+
+  {%- if collection == blank or collection.products_count == 0 -%}
+    <div class="featured-collection__empty">
+      {{ 'sections.featured_collection.empty' | t }}
+    </div>
+
+  {%- else -%}
+    <ul class="featured-collection__grid"
+        role="list">
+
+      {%- for product in collection.products limit: product_count -%}
+        {%- liquid
+          assign on_sale = false
+          if product.compare_at_price > product.price
+            assign on_sale = true
+            assign discount = product.compare_at_price
+                              | minus: product.price
+                              | times: 100.0
+                              | divided_by: product.compare_at_price
+                              | round
+          endif
+        -%}
+
+        <li class="product-card">
+          {%- comment -%} Image {%- endcomment -%}
+          <div class="product-card__media">
+            <a href="{{ product.url }}"
+               aria-label="{{ product.title | escape }}">
+              {%- if product.featured_media -%}
+                <img
+                  src="{{ product.featured_media | image_url: width: 600 }}"
+                  alt="{{ product.featured_media.alt | escape }}"
+                  width="600"
+                  height="{{ 600 | divided_by: product.featured_media.aspect_ratio | round }}"
+                  loading="lazy"
+                  class="product-card__img">
+              {%- else -%}
+                {{ 'product-1' | placeholder_svg_tag: 'product-card__img product-card__img--placeholder' }}
+              {%- endif -%}
+            </a>
+
+            {%- comment -%} Badges {%- endcomment -%}
+            <div class="product-card__badges">
+              {%- unless product.available -%}
+                <span class="badge badge--sold-out">Sold out</span>
+              {%- elsif on_sale -%}
+                <span class="badge badge--sale">-{{ discount }}%</span>
+              {%- endunless -%}
+            </div>
+          </div>
+
+          {%- comment -%} Info {%- endcomment -%}
+          <div class="product-card__info">
+            {%- if section.settings.show_vendor -%}
+              <p class="product-card__vendor">
+                {{ product.vendor }}
+              </p>
+            {%- endif -%}
+
+            <a href="{{ product.url }}"
+               class="product-card__title">
+              {{ product.title | escape }}
+            </a>
+
+            <div class="product-card__price">
+              {%- if on_sale -%}
+                <s class="price price--compare">
+                  {{ product.compare_at_price | money }}
+                </s>
+              {%- endif -%}
+              <span class="price{% if on_sale %} price--sale{% endif %}">
+                {{ product.price | money }}
+              </span>
+            </div>
+          </div>
+
+          {%- comment -%} Quick add {%- endcomment -%}
+          {%- if section.settings.show_quick_add
+                  and product.available -%}
+            <div class="product-card__actions">
+              {%- if product.variants.size == 1 -%}
+                <form action="/cart/add" method="post">
+                  <input type="hidden" name="id"
+                         value="{{ product.selected_or_first_available_variant.id }}">
+                  <input type="hidden" name="quantity" value="1">
+                  <button type="submit" class="btn-quick-add">
+                    Add to cart
+                  </button>
+                </form>
+              {%- else -%}
+                <a href="{{ product.url }}"
+                   class="btn-quick-add">
+                  Choose options
+                </a>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+  {%- endif -%}
+
+</section>
+
+{%- comment -%} ============ SCHEMA ============ {%- endcomment -%}
+{% schema %}
+{
+  "name": "Featured collection",
+  "tag": "section",
+  "class": "section",
+  "disabled_on": { "groups": ["header", "footer"] },
+  "settings": [
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "default": "Our range"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Heading",
+      "default": "Featured collection"
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection"
+    },
+    {
+      "type": "range",
+      "id": "product_count",
+      "label": "Number of products",
+      "min": 2,
+      "max": 12,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "range",
+      "id": "columns",
+      "label": "Products per row (desktop)",
+      "min": 2,
+      "max": 4,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "checkbox",
+      "id": "show_view_all",
+      "label": "Show 'View all' link",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_vendor",
+      "label": "Show vendor / brand",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_quick_add",
+      "label": "Show quick add button",
+      "default": true
+    }
+  ],
+  "presets": [
+    { "name": "Featured collection" }
+  ]
+}
+{% endschema %}
